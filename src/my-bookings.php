@@ -14,20 +14,20 @@ $db = new Database();
 $message = '';
 
 // Handle cancel booking action
-if (isset($_GET['action']) && $_GET['action'] === 'cancel' && isset($_GET['id'])) {
-    $booking_id = intval($_GET['id']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $booking_id = intval($_POST['cancel_id'] ?? 0);
     
     // Verify CSRF token
-    if (!isset($_GET['token']) || !verifyCSRFToken($_GET['token'])) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
         $message = [
             'type' => 'error',
             'text' => 'Invalid request.'
         ];
     } else {
-        // Check if booking belongs to user and is active
+        // Check if booking belongs to user, is active and hasn't started
         $booking = $db->query(
-            "SELECT * FROM bookings WHERE booking_id = ? AND customer_id = ? AND status = 'Active'", 
-            [$booking_id, $user_id]
+            "SELECT * FROM bookings WHERE booking_id = ? AND customer_id = ? AND status = 'Active' AND start_time > ?", 
+            [$booking_id, $user_id, date('Y-m-d H:i:s')]
         )->fetch();
         
         if ($booking) {
@@ -65,7 +65,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'cancel' && isset($_GET['id'])
         } else {
             $message = [
                 'type' => 'error',
-                'text' => 'Booking not found, not active, or does not belong to you.'
+                'text' => 'Booking not found, not active, already started, or does not belong to you.'
             ];
         }
     }
@@ -81,8 +81,12 @@ $totalBookings = $db->query("SELECT COUNT(*) as count FROM bookings WHERE custom
 $totalPages = ceil($totalBookings['count'] / $perPage);
 
 // Filter bookings by status
-$statusFilter = isset($_GET['status']) ? sanitize($_GET['status']) : 'all';
-$statusWhere = $statusFilter !== 'all' ? "AND b.status = '{$statusFilter}'" : "";
+$statusFilter = $_GET['status'] ?? 'all';
+if (!in_array($statusFilter, ['Active', 'Completed', 'Cancelled'], true)) {
+    $statusFilter = 'all';
+}
+$statusWhere = $statusFilter !== 'all' ? "AND b.status = ?" : "";
+$params = $statusFilter !== 'all' ? [$user_id, $statusFilter] : [$user_id];
 
 // FIXED: Use direct integer insertion for LIMIT and OFFSET to avoid prepared statement issues
 $query = "SELECT b.*, ps.slot_number, pl.name AS lot_name, ps.type AS slot_type 
@@ -93,7 +97,7 @@ $query = "SELECT b.*, ps.slot_number, pl.name AS lot_name, ps.type AS slot_type
          ORDER BY b.start_time DESC 
          LIMIT {$perPage} OFFSET {$offset}";
 
-$bookings = $db->query($query, [$user_id])->fetchAll();
+$bookings = $db->query($query, $params)->fetchAll();
 ?>
 
 <!DOCTYPE html>
@@ -137,7 +141,7 @@ $bookings = $db->query($query, [$user_id])->fetchAll();
             
             <?php if (!empty($message)): ?>
                 <div class="mb-6 <?php echo $message['type'] === 'error' ? 'bg-red-100 border-red-500 text-red-700' : 'bg-green-100 border-green-500 text-green-700'; ?> border-l-4 p-4" role="alert">
-                    <p><?php echo $message['text']; ?></p>
+                    <p><?php echo htmlspecialchars($message['text']); ?></p>
                 </div>
             <?php endif; ?>
             
@@ -226,10 +230,11 @@ $bookings = $db->query($query, [$user_id])->fetchAll();
                                             </a>
                                             
                                             <?php if ($booking['status'] === 'Active' && $now < $startTime): ?>
-                                                <a href="my-bookings.php?action=cancel&id=<?php echo $booking['booking_id']; ?>&token=<?php echo generateCSRFToken(); ?>" 
-                                                   class="ml-3 text-red-600 hover:text-red-900 cancel-booking">
-                                                    Cancel
-                                                </a>
+                                                <form method="POST" action="my-bookings.php" class="inline">
+                                                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
+                                                    <input type="hidden" name="cancel_id" value="<?php echo $booking['booking_id']; ?>">
+                                                    <button type="submit" class="ml-3 text-red-600 hover:text-red-900 cancel-booking">Cancel</button>
+                                                </form>
                                             <?php endif; ?>
                                             
                                             <?php if ($isOngoing): ?>
