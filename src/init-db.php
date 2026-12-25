@@ -69,14 +69,14 @@ try {
     $lots = $db->query("SELECT * FROM parking_lots")->fetchAll();
     echo "<h2>Parking Lots (" . count($lots) . ")</h2>";
     echo "<pre>";
-    print_r($lots);
+    echo htmlspecialchars(print_r($lots, true));
     echo "</pre>";
     
     $slots = $db->query("SELECT * FROM parking_slots")->fetchAll();
     echo "<h2>Parking Slots (" . count($slots) . ")</h2>";
     echo "<p>Showing first 10 slots:</p>";
     echo "<pre>";
-    print_r(array_slice($slots, 0, 10));
+    echo htmlspecialchars(print_r(array_slice($slots, 0, 10), true));
     echo "</pre>";
     
     echo "<p><a href='index.php'>Go to Homepage</a></p>";
