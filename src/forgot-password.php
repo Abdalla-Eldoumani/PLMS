@@ -1,4 +1,5 @@
 <?php
+session_start();
 require_once 'includes/db.php';
 require_once 'includes/functions.php';
 require_once 'includes/email.php';
@@ -10,7 +11,9 @@ $success = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL);
     
-    if (empty($email)) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = "Invalid form submission.";
+    } elseif (empty($email)) {
         $errors[] = "Please enter your email address.";
     } else {
         try {
@@ -42,8 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     [$user['user_id'], $token, $expiry]
                 );
                 
-                // Generate reset link
-                $resetLink = "http://" . $_SERVER['HTTP_HOST'] . dirname($_SERVER['PHP_SELF']) . "/reset-password.php?token=" . $token;
+                // Whoever sends the request picks the Host header, so it can't go in the link
+                $resetLink = "http://localhost:8800/reset-password.php?token=" . $token;
                 
                 // Send reset email
                 if (sendPasswordResetEmail($user['email'], $resetLink)) {
@@ -95,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p class="text-gray-600 mb-4">Enter your email address and we'll send you instructions to reset your password.</p>
         
         <form method="POST" action="forgot-password.php">
+            <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
             <div class="mb-6">
                 <label for="email" class="block text-gray-700 font-medium mb-2">Email Address</label>
                 <input type="email" id="email" name="email" required
