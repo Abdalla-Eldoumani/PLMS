@@ -2,6 +2,7 @@
 session_start();
 require_once '../includes/db.php';
 require_once '../includes/auth.php';
+require_once '../includes/functions.php';
 
 // Check if user is logged in and is an admin
 $auth = new Auth();
@@ -21,22 +22,39 @@ $lots = $db->query("SELECT pl.* FROM parking_lots pl
                     WHERE apl.admin_id = ?", [$userId])->fetchAll();
 
 // Selected lot for filtering
-$selectedLotId = filter_input(INPUT_GET, 'lot_id', FILTER_VALIDATE_INT) ?: ($lots[0]['lot_id'] ?? 0);
+$selectedLotId = filter_input(INPUT_GET, 'lot_id', FILTER_VALIDATE_INT);
+if (!in_array($selectedLotId, array_column($lots, 'lot_id'))) {
+    $selectedLotId = $lots[0]['lot_id'] ?? 0;
+}
 
 // Handle form submissions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    $slotId = filter_input(INPUT_POST, 'slot_id', FILTER_VALIDATE_INT);
+    
+    // The lot of an existing slot comes from the table
+    $lotId = $action === 'add'
+        ? filter_input(INPUT_POST, 'lot_id', FILTER_VALIDATE_INT)
+        : $db->query("SELECT lot_id FROM parking_slots WHERE slot_id = ?", [$slotId])->fetchColumn();
+    
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $message = "Invalid form submission";
+        $messageType = "error";
+    }
+    else if (!managesLot($userId, $lotId, $db)) {
+        $message = "You don't manage that lot.";
+        $messageType = "error";
+    }
     
     // Add new slot
-if ($action === 'add') {
-    $lotId = filter_input(INPUT_POST, 'lot_id', FILTER_VALIDATE_INT);
+else if ($action === 'add') {
     $prefix = strtoupper(trim($_POST['slot_prefix']));
     $start = filter_input(INPUT_POST, 'slot_start', FILTER_VALIDATE_INT);
     $count = filter_input(INPUT_POST, 'slot_count', FILTER_VALIDATE_INT);
     $type = $_POST['type'];
     $hourlyRate = filter_input(INPUT_POST, 'hourly_rate', FILTER_VALIDATE_FLOAT);
 
-    if (!$lotId || !$prefix || !$start || !$count || empty($type) || !$hourlyRate) {
+    if (!$prefix || !$start || !$count || empty($type) || $hourlyRate <= 0) {
         $message = "All fields are required";
         $messageType = "error";
     } else {
@@ -71,12 +89,11 @@ if ($action === 'add') {
     
     // Edit slot
     else if ($action === 'edit') {
-        $slotId = filter_input(INPUT_POST, 'slot_id', FILTER_VALIDATE_INT);
         $status = $_POST['status'];
         $type = $_POST['type'];
         $hourlyRate = filter_input(INPUT_POST, 'hourly_rate', FILTER_VALIDATE_FLOAT);
         
-        if (!$slotId || empty($status) || empty($type) || !$hourlyRate) {
+        if (empty($status) || empty($type) || $hourlyRate <= 0) {
             $message = "All fields are required";
             $messageType = "error";
         } else {
@@ -97,36 +114,28 @@ if ($action === 'add') {
     
     // Delete slot
     else if ($action === 'delete') {
-        $slotId = filter_input(INPUT_POST, 'slot_id', FILTER_VALIDATE_INT);
-        $lotId = filter_input(INPUT_POST, 'lot_id', FILTER_VALIDATE_INT);
+        // Check if slot is being used in active bookings
+        $activeBooking = $db->query("SELECT booking_id FROM bookings 
+                                    WHERE slot_id = ? AND status = 'Active'", 
+                                    [$slotId])->fetch();
         
-        if (!$slotId) {
-            $message = "Invalid slot ID";
+        if ($activeBooking) {
+            $message = "Cannot delete this slot as it is currently in use";
             $messageType = "error";
         } else {
-            // Check if slot is being used in active bookings
-            $activeBooking = $db->query("SELECT booking_id FROM bookings 
-                                        WHERE slot_id = ? AND status = 'Active'", 
-                                        [$slotId])->fetch();
-            
-            if ($activeBooking) {
-                $message = "Cannot delete this slot as it is currently in use";
+            try {
+                $db->query("DELETE FROM parking_slots WHERE slot_id = ?", [$slotId]);
+                
+                // Update total slots count in parking lot
+                $db->query("UPDATE parking_lots SET total_slots = (
+                            SELECT COUNT(*) FROM parking_slots WHERE lot_id = ?
+                           ) WHERE lot_id = ?", [$lotId, $lotId]);
+                
+                $message = "Slot deleted successfully";
+                $messageType = "success";
+            } catch (Exception $e) {
+                $message = "Error deleting slot: " . $e->getMessage();
                 $messageType = "error";
-            } else {
-                try {
-                    $db->query("DELETE FROM parking_slots WHERE slot_id = ?", [$slotId]);
-                    
-                    // Update total slots count in parking lot
-                    $db->query("UPDATE parking_lots SET total_slots = (
-                                SELECT COUNT(*) FROM parking_slots WHERE lot_id = ?
-                               ) WHERE lot_id = ?", [$lotId, $lotId]);
-                    
-                    $message = "Slot deleted successfully";
-                    $messageType = "success";
-                } catch (Exception $e) {
-                    $message = "Error deleting slot: " . $e->getMessage();
-                    $messageType = "error";
-                }
             }
         }
     }
@@ -284,7 +293,7 @@ $statusStats = $db->query("SELECT status, COUNT(*) as count FROM parking_slots
                                             Edit
                                         </button>
                                         <button type="button" 
-                                                onclick="confirmDelete(<?php echo $slot['slot_id']; ?>, '<?php echo htmlspecialchars($slot['slot_number']); ?>', <?php echo $slot['lot_id']; ?>)" 
+                                                onclick="confirmDelete(<?php echo $slot['slot_id']; ?>, <?php echo htmlspecialchars(json_encode($slot['slot_number'])); ?>)" 
                                                 class="text-red-600 hover:text-red-900">
                                             Delete
                                         </button>
@@ -310,6 +319,7 @@ $statusStats = $db->query("SELECT status, COUNT(*) as count FROM parking_slots
             </div>
             <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                 <form method="POST" action="manage-slots.php">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                     <input type="hidden" name="action" value="add">
                     
                     <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
@@ -376,6 +386,7 @@ $statusStats = $db->query("SELECT status, COUNT(*) as count FROM parking_slots
             </div>
             <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                 <form method="POST" action="manage-slots.php">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                     <input type="hidden" name="action" value="edit">
                     <input type="hidden" name="slot_id" id="edit_slot_id">
                     
@@ -432,9 +443,9 @@ $statusStats = $db->query("SELECT status, COUNT(*) as count FROM parking_slots
             </div>
             <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                 <form method="POST" action="manage-slots.php">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="slot_id" id="delete_slot_id">
-                    <input type="hidden" name="lot_id" id="delete_lot_id">
                     
                     <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                         <div class="sm:flex sm:items-start">
@@ -489,10 +500,9 @@ $statusStats = $db->query("SELECT status, COUNT(*) as count FROM parking_slots
         }
         
         // Confirm delete
-        function confirmDelete(slotId, slotNumber, lotId) {
+        function confirmDelete(slotId, slotNumber) {
             document.getElementById('delete_slot_id').value = slotId;
             document.getElementById('delete_slot_number').textContent = slotNumber;
-            document.getElementById('delete_lot_id').value = lotId;
             
             openModal('deleteConfirmModal');
         }
