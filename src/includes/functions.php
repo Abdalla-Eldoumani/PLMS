@@ -17,10 +17,9 @@ function generateCSRFToken() {
 }
 
 function verifyCSRFToken($token) {
-    if (!isset($_SESSION['csrf_token']) || $token !== $_SESSION['csrf_token']) {
-        return false;
-    }
-    return true;
+    return isset($_SESSION['csrf_token'])
+        && is_string($token)
+        && hash_equals($_SESSION['csrf_token'], $token);
 }
 
 function calculateDuration($start, $end) {
