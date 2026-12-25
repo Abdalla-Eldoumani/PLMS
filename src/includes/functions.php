@@ -68,6 +68,13 @@ function getUserRole($userId, $db) {
     return 'unknown';
 }
 
+function managesLot($adminId, $lotId, $db) {
+    return (bool) $db->query(
+        "SELECT 1 FROM admin_parking_lots WHERE admin_id = ? AND lot_id = ?",
+        [$adminId, $lotId]
+    )->fetch();
+}
+
 function logActivity($userId, $action, $details, $db) {
     $db->query(
         "INSERT INTO system_logs (user_id, action, details, log_time) VALUES (?, ?, ?, NOW())",
