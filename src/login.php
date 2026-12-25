@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once 'includes/auth.php';
+require_once 'includes/functions.php';
 
 $auth = new Auth();
 
@@ -20,7 +21,7 @@ $success = null;
 // Process form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // CSRF protection
-    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
         $errors[] = "Invalid form submission";
     } else {
         $email = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL);
@@ -52,9 +53,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-
-// Generate CSRF token
-$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 ?>
 
 <!DOCTYPE html>
@@ -101,7 +99,7 @@ $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
             <?php endif; ?>
             
             <form method="POST" action="login.php">
-                <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                 
                 <div class="mb-4">
                     <label for="email" class="block text-gray-700 font-medium mb-2">Email Address</label>
