@@ -207,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             const loadingIndicator = document.getElementById('loadingIndicator');
             const noResultsMessage = document.getElementById('noResultsMessage');
             const availableSlotsContainer = document.getElementById('availableSlotsContainer');
+            const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
             // Function to check availability
             function checkAvailability() {
@@ -253,9 +254,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     const slotElement = document.createElement('div');
                                     slotElement.className = 'border rounded-lg p-4 hover:shadow-lg transition';
                                     slotElement.innerHTML = `
-                                        <h3 class="font-bold text-lg mb-2">Slot ${slot.slot_number}</h3>
-                                        <p class="text-gray-600 mb-2">${slot.lot_name}</p>
-                                        <p class="text-gray-600 mb-2">Type: ${slot.type}</p>
+                                        <h3 class="font-bold text-lg mb-2">Slot ${escapeHtml(slot.slot_number)}</h3>
+                                        <p class="text-gray-600 mb-2">${escapeHtml(slot.lot_name)}</p>
+                                        <p class="text-gray-600 mb-2">Type: ${escapeHtml(slot.type)}</p>
                                         <p class="text-gray-600 mb-4">Rate: $${parseFloat(slot.hourly_rate).toFixed(2)}/hour</p>
                                         <a href="booking.php?slot_id=${slot.slot_id}&start_time=${encodeURIComponent(startTime)}&end_time=${encodeURIComponent(endTime)}" 
                                            class="block text-center bg-red-700 text-white py-2 rounded hover:bg-red-800 transition">
