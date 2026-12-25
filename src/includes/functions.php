@@ -37,10 +37,9 @@ function calculateDuration($start, $end) {
     ];
 }
 
-function calculateParkingFee($hourlyRate, $startTime, $endTime) {
-    $duration = calculateDuration($startTime, $endTime);
-    $totalHours = $duration['hours'] + ($duration['minutes'] / 60);
-    return round($hourlyRate * $totalHours, 2);
+// Every started hour is charged
+function billedHours($startTime, $endTime) {
+    return (int) ceil((strtotime($endTime) - strtotime($startTime)) / 3600);
 }
 
 function formatDate($date, $format = 'M d, Y h:i A') {
