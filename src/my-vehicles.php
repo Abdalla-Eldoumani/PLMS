@@ -14,11 +14,11 @@ $db = new Database();
 $message = '';
 
 // Handle vehicle deletion
-if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])) {
-    $vehicle_id = intval($_GET['id']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $vehicle_id = intval($_POST['delete_id'] ?? 0);
     
     // Verify CSRF token
-    if (!isset($_GET['token']) || !verifyCSRFToken($_GET['token'])) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
         $message = [
             'type' => 'error',
             'text' => 'Invalid request.'
@@ -101,7 +101,7 @@ $user = $db->query("SELECT * FROM users WHERE user_id = ?", [$user_id])->fetch()
             
             <?php if (!empty($message)): ?>
                 <div class="mb-6 <?php echo $message['type'] === 'error' ? 'bg-red-100 border-red-500 text-red-700' : 'bg-green-100 border-green-500 text-green-700'; ?> border-l-4 p-4" role="alert">
-                    <p><?php echo $message['text']; ?></p>
+                    <p><?php echo htmlspecialchars($message['text']); ?></p>
                 </div>
             <?php endif; ?>
             
@@ -152,11 +152,14 @@ $user = $db->query("SELECT * FROM users WHERE user_id = ?", [$user_id])->fetch()
                                     <a href="edit-vehicle.php?id=<?php echo $vehicle['vehicle_id']; ?>" class="bg-gray-800 hover:bg-gray-700 text-white py-2 px-4 rounded">
                                         Edit
                                     </a>
-                                    <a href="my-vehicles.php?action=delete&id=<?php echo $vehicle['vehicle_id']; ?>&token=<?php echo generateCSRFToken(); ?>" 
-                                       class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded delete-vehicle"
-                                       <?php echo $activeBooking ? 'disabled' : ''; ?>>
-                                        Delete
-                                    </a>
+                                    <form method="POST" action="my-vehicles.php">
+                                        <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
+                                        <input type="hidden" name="delete_id" value="<?php echo $vehicle['vehicle_id']; ?>">
+                                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded delete-vehicle disabled:opacity-50"
+                                                <?php echo $activeBooking ? 'disabled' : ''; ?>>
+                                            Delete
+                                        </button>
+                                    </form>
                                 </div>
                             </div>
                         </div>
