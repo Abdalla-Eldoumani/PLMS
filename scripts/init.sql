@@ -11,8 +11,9 @@ DROP TABLE IF EXISTS parking_slots;
 DROP TABLE IF EXISTS parking_lots;
 DROP TABLE IF EXISTS admins;
 DROP TABLE IF EXISTS customers;
-DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS password_resets;
+DROP TABLE IF EXISTS system_logs;
+DROP TABLE IF EXISTS users;
 
 CREATE TABLE users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -78,8 +79,10 @@ CREATE TABLE payments (
     payment_id INT AUTO_INCREMENT PRIMARY KEY,
     booking_id INT NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
-    payment_method ENUM('Card','Mobile Pay','Cash') NOT NULL,
+    payment_method ENUM('Card','Mobile Pay','Cash','PayPal') NOT NULL,
     payment_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    payment_type ENUM('Booking','Fine') NOT NULL DEFAULT 'Booking',
+    payment_reference VARCHAR(20),
     FOREIGN KEY (booking_id) REFERENCES bookings(booking_id) ON DELETE CASCADE
 );
 
@@ -88,9 +91,17 @@ CREATE TABLE overstay_alerts (
     customer_id INT NOT NULL,
     booking_id INT NOT NULL,
     fine_amount DECIMAL(10,2) NOT NULL,
-    status ENUM('Pending','Paid') DEFAULT 'Pending',
+    overstay_minutes INT NOT NULL DEFAULT 0,
+    status ENUM('Pending','In Progress','Resolved','Paid') DEFAULT 'Pending',
+    detection_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    resolved_date DATETIME,
+    notification_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    last_notification_date DATETIME,
+    payment_id INT,
     FOREIGN KEY (customer_id) REFERENCES customers(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (booking_id) REFERENCES bookings(booking_id) ON DELETE CASCADE
+    FOREIGN KEY (booking_id) REFERENCES bookings(booking_id) ON DELETE CASCADE,
+    FOREIGN KEY (payment_id) REFERENCES payments(payment_id) ON DELETE SET NULL
 );
 
 CREATE TABLE event_reservations (
@@ -109,6 +120,15 @@ CREATE TABLE admin_parking_lots (
     PRIMARY KEY (admin_id, lot_id),
     FOREIGN KEY (admin_id) REFERENCES admins(user_id) ON DELETE CASCADE,
     FOREIGN KEY (lot_id) REFERENCES parking_lots(lot_id) ON DELETE CASCADE
+);
+
+CREATE TABLE system_logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    details VARCHAR(255),
+    log_time DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE password_resets (
