@@ -66,22 +66,6 @@ function isBookingActive($endTime) {
     return $now < $end;
 }
 
-function getUserRole($userId, $db) {
-    // Check if admin
-    $admin = $db->query("SELECT role FROM admins WHERE user_id = ?", [$userId])->fetch();
-    if ($admin) {
-        return $admin['role'];
-    }
-    
-    // Check if customer
-    $customer = $db->query("SELECT user_id FROM customers WHERE user_id = ?", [$userId])->fetch();
-    if ($customer) {
-        return 'customer';
-    }
-    
-    return 'unknown';
-}
-
 function managesLot($adminId, $lotId, $db) {
     return (bool) $db->query(
         "SELECT 1 FROM admin_parking_lots WHERE admin_id = ? AND lot_id = ?",
