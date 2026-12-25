@@ -91,7 +91,7 @@ $lots = $db->query("SELECT DISTINCT pl.name FROM parking_lots pl
             <select name="lot" id="lot" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm">
                 <option value="">All</option>
                 <?php foreach ($lots as $lot): ?>
-                    <option value="<?php echo $lot['name']; ?>" <?php if ($lotFilter === $lot['name']) echo 'selected'; ?>>
+                    <option value="<?php echo htmlspecialchars($lot['name']); ?>" <?php if ($lotFilter === $lot['name']) echo 'selected'; ?>>
                         <?php echo htmlspecialchars($lot['name']); ?>
                     </option>
                 <?php endforeach; ?>
