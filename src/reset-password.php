@@ -1,4 +1,5 @@
 <?php
+session_start();
 require_once 'includes/db.php';
 require_once 'includes/functions.php';
 
@@ -7,7 +8,7 @@ $errors = [];
 $success = false;
 
 // Get token from URL
-$token = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_STRING);
+$token = filter_input(INPUT_GET, 'token');
 
 if (empty($token)) {
     $errors[] = "Invalid password reset link.";
@@ -29,6 +30,10 @@ if (empty($token)) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($errors)) {
     $password = $_POST['password'] ?? '';
     $confirm_password = $_POST['confirm_password'] ?? '';
+    
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = "Invalid form submission.";
+    }
     
     // Validate password
     if (strlen($password) < 8) {
@@ -94,6 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($errors)) {
             </div>
         <?php elseif (empty($errors)): ?>
             <form method="POST" action="reset-password.php?token=<?php echo htmlspecialchars($token); ?>">
+                <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                 <div class="mb-6">
                     <label for="password" class="block text-gray-700 font-medium mb-2">New Password</label>
                     <input type="password" id="password" name="password" required minlength="8"
