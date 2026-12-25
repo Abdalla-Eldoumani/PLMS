@@ -361,7 +361,7 @@ $overstayAlerts = $db->query("SELECT oa.*, b.start_time, b.end_time,
             new Chart(document.getElementById('revenue-chart'), {
                 type: 'bar',
                 data: {
-                    labels: [<?php echo implode(', ', array_map(function($rev) { return "'" . addslashes($rev['lot_name']) . "'"; }, $revenue)); ?>],
+                    labels: <?php echo json_encode(array_column($revenue, 'lot_name'), JSON_HEX_TAG); ?>,
                     datasets: [{
                         label: 'Revenue ($)',
                         data: [<?php echo implode(', ', array_column($revenue, 'total_revenue')); ?>],
