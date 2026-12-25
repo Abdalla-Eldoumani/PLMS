@@ -15,14 +15,17 @@ $success = false;
 
 // Get slot_id and times from URL
 $slotId = filter_input(INPUT_GET, 'slot_id', FILTER_VALIDATE_INT);
-$startTime = filter_input(INPUT_GET, 'start_time', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-$endTime = filter_input(INPUT_GET, 'end_time', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+$start = strtotime((string) filter_input(INPUT_GET, 'start_time'));
+$end = strtotime((string) filter_input(INPUT_GET, 'end_time'));
 
 // Validate inputs
-if (!$slotId || !$startTime || !$endTime) {
+if (!$slotId || !$start || !$end || $end <= $start || $end <= time()) {
     header("Location: find-parking.php");
     exit();
 }
+
+$startTime = date('Y-m-d H:i:s', $start);
+$endTime = date('Y-m-d H:i:s', $end);
 
 // Get slot details
 $slot = $db->query("SELECT ps.*, pl.name as lot_name, pl.location 
@@ -38,40 +41,26 @@ if (!$slot) {
 // Get user's vehicles
 $vehicles = $db->query("SELECT * FROM vehicles WHERE owner_id = ?", [$_SESSION['user_id']])->fetchAll();
 
+$hours = billedHours($startTime, $endTime);
+$totalCost = $hours * $slot['hourly_rate'];
+
 // Process booking form
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $vehicleId = filter_input(INPUT_POST, 'vehicle_id', FILTER_VALIDATE_INT);
     
     // Validation
-    if (!$vehicleId) {
-        $errors[] = "Please select a vehicle";
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = "Invalid form submission";
+    }
+    if (!in_array($vehicleId, array_column($vehicles, 'vehicle_id'))) {
+        $errors[] = "Please select one of your vehicles";
     }
     
-    // Check if slot is still available
-    $isAvailable = $db->query("SELECT COUNT(*) as count FROM bookings 
-                              WHERE slot_id = ? 
-                              AND status = 'Active'
-                              AND (
-                                  (start_time <= ? AND end_time >= ?) OR
-                                  (start_time <= ? AND end_time >= ?) OR
-                                  (start_time >= ? AND end_time <= ?)
-                              )", [
-        $slotId, $startTime, $startTime, $endTime, $endTime, $startTime, $endTime
-    ])->fetch()['count'] === 0;
-    
-    if (!$isAvailable) {
+    if (!slotIsFree($slotId, $startTime, $endTime, $db)) {
         $errors[] = "Sorry, this slot is no longer available";
     }
     
     if (empty($errors)) {
-        // Calculate duration and cost
-        $startDateTime = new DateTime($startTime);
-        $endDateTime = new DateTime($endTime);
-        $durationInMinutes = ($endDateTime->getTimestamp() - $startDateTime->getTimestamp()) / 60;
-        $hours = ceil($durationInMinutes / 60);
-        $totalCost = $hours * $slot['hourly_rate'];
-
-
         $_SESSION['pending_booking'] = [
             'slot_id'     => $slotId,
             'vehicle_id'  => $vehicleId,
@@ -82,38 +71,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         header("Location: payment.php");
         exit();
-        
-        
-        
-        // Begin transaction
-        //$db->query("START TRANSACTION");
-        /*
-        try {
-            // Create booking
-            $db->query("INSERT INTO bookings (customer_id, slot_id, vehicle_id, start_time, end_time, status) 
-                       VALUES (?, ?, ?, ?, ?,'Active')", 
-                       [$_SESSION['user_id'], $slotId, $vehicleId, $startTime, $endTime]);
-            
-            $bookingId = $db->getLastInsertId();
-            
-            // Create payment record
-            $db->query("INSERT INTO payments (booking_id, amount, payment_method) 
-                       VALUES (?, ?, 'Card')", 
-                       [$bookingId, $totalCost]);
-            
-            // Update slot status to Occupied
-            $db->query("UPDATE parking_slots SET status = 'Occupied' WHERE slot_id = ?", [$slotId]);
-            
-            $db->query("COMMIT");
-            
-            // Redirect to payment page
-            header("Location: payment.php?booking_id=" . $bookingId);
-            exit();
-            
-        } catch (Exception $e) {
-            $db->query("ROLLBACK");
-            $errors[] = "Booking failed: " . $e->getMessage();
-        } */
     }
 }
 ?>
@@ -168,13 +125,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <p class="text-gray-600">Rate</p>
                         <p class="font-medium">$<?php echo number_format($slot['hourly_rate'], 2); ?>/hour</p>
                     </div>
-                    <?php
-                    $startDateTime = new DateTime($startTime);
-                    $endDateTime = new DateTime($endTime);
-                    $durationInMinutes = ($endDateTime->getTimestamp() - $startDateTime->getTimestamp()) / 60;
-                    $hours = ceil($durationInMinutes / 60);
-                    $totalCost = $hours * $slot['hourly_rate'];
-                    ?>
                     <div>
                         <p class="text-gray-600">Duration</p>
                         <p class="font-medium"><?php echo $hours; ?> hours</p>
@@ -190,6 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h2 class="text-xl font-bold text-gray-800 mb-4">Select Vehicle</h2>
                 <form method="POST" action="booking.php?slot_id=<?php echo $slotId; ?>&start_time=<?php echo urlencode($startTime); ?>&end_time=<?php echo urlencode($endTime); ?>">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                     <div class="mb-6">
                         <label for="vehicle_id" class="block text-gray-700 font-medium mb-2">Vehicle</label>
                         <select id="vehicle_id" name="vehicle_id" required
