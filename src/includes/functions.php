@@ -42,6 +42,20 @@ function billedHours($startTime, $endTime) {
     return (int) ceil((strtotime($endTime) - strtotime($startTime)) / 3600);
 }
 
+// Locks the slot, so inside a transaction two drivers can't both get it
+function slotIsFree($slotId, $startTime, $endTime, $db, $exceptBookingId = 0) {
+    $slot = $db->query("SELECT status FROM parking_slots WHERE slot_id = ? FOR UPDATE", [$slotId])->fetch();
+    if (!$slot || $slot['status'] === 'Reserved') {
+        return false;
+    }
+    return !$db->query(
+        "SELECT 1 FROM bookings
+         WHERE slot_id = ? AND booking_id != ? AND status = 'Active'
+         AND start_time <= ? AND end_time >= ?",
+        [$slotId, $exceptBookingId, $endTime, $startTime]
+    )->fetch();
+}
+
 function formatDate($date, $format = 'M d, Y h:i A') {
     return date($format, strtotime($date));
 }
