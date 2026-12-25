@@ -78,16 +78,7 @@ class Auth {
             return ['success' => false, 'message' => 'Invalid email or password'];
         }
         
-        // Set session data
-        $_SESSION['user_id'] = $user['user_id'];
-        $_SESSION['name'] = $user['name'];
-        $_SESSION['email'] = $user['email'];
-        $_SESSION['user_type'] = $user['user_type'];
-        
-        // If user is admin, store admin role
-        if ($user['user_type'] === 'admin') {
-            $_SESSION['admin_role'] = $user['admin_role'];
-        }
+        $this->startSession($user['user_id'], $user['name'], $user['email'], $user['user_type'], $user['admin_role']);
         
         return [
             'success' => true, 
@@ -95,6 +86,20 @@ class Auth {
             'user_type' => $user['user_type'],
             'admin_role' => $user['admin_role'] ?? null
         ];
+    }
+    
+    // A new id and form token, so a session planted before sign-in is useless
+    public function startSession($userId, $name, $email, $userType, $adminRole = null) {
+        session_regenerate_id(true);
+        unset($_SESSION['csrf_token']);
+        
+        $_SESSION['user_id'] = $userId;
+        $_SESSION['name'] = $name;
+        $_SESSION['email'] = $email;
+        $_SESSION['user_type'] = $userType;
+        if ($userType === 'admin') {
+            $_SESSION['admin_role'] = $adminRole;
+        }
     }
     
     public function isLoggedIn() {
