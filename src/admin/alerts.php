@@ -2,6 +2,7 @@
 session_start();
 require_once '../includes/db.php';
 require_once '../includes/auth.php';
+require_once '../includes/functions.php';
 
 // Check if user is logged in and is an admin
 $auth = new Auth();
@@ -21,7 +22,21 @@ $lots = $db->query($query, [$userId])->fetchAll();
 
 // Process alert status updates
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        exit("Invalid form submission");
+    }
+    
     $alertId = filter_input(INPUT_POST, 'alert_id', FILTER_VALIDATE_INT);
+    $lotOfAlert = $db->query("SELECT ps.lot_id FROM overstay_alerts oa
+                              JOIN bookings b ON oa.booking_id = b.booking_id
+                              JOIN parking_slots ps ON b.slot_id = ps.slot_id
+                              WHERE oa.alert_id = ?", [$alertId])->fetchColumn();
+    
+    if (!managesLot($userId, $lotOfAlert, $db)) {
+        header("Location: alerts.php");
+        exit();
+    }
     
     if ($_POST['action'] === 'resolve') {
         $db->query(
@@ -258,6 +273,7 @@ foreach ($alerts as $alert) {
                                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                         <?php if ($alert['status'] === 'Pending'): ?>
                                             <form method="POST" action="alerts.php" class="inline">
+                                                <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                                                 <input type="hidden" name="alert_id" value="<?php echo $alert['alert_id']; ?>">
                                                 <input type="hidden" name="action" value="resolve">
                                                 <button type="submit" class="text-green-600 hover:text-green-900 mr-3">
@@ -265,6 +281,7 @@ foreach ($alerts as $alert) {
                                                 </button>
                                             </form>
                                             <form method="POST" action="alerts.php" class="inline">
+                                                <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                                                 <input type="hidden" name="alert_id" value="<?php echo $alert['alert_id']; ?>">
                                                 <input type="hidden" name="action" value="send_reminder">
                                                 <button type="submit" class="text-blue-600 hover:text-blue-900">
@@ -273,6 +290,7 @@ foreach ($alerts as $alert) {
                                             </form>
                                         <?php elseif ($alert['status'] === 'In Progress'): ?>
                                             <form method="POST" action="alerts.php" class="inline">
+                                                <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                                                 <input type="hidden" name="alert_id" value="<?php echo $alert['alert_id']; ?>">
                                                 <input type="hidden" name="action" value="resolve">
                                                 <button type="submit" class="text-green-600 hover:text-green-900 mr-3">
