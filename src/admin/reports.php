@@ -19,8 +19,9 @@ $lots = $db->query("SELECT pl.* FROM parking_lots pl
                     WHERE apl.admin_id = ?", [$userId])->fetchAll();
 
 // Filter parameters
-$startDate = filter_input(INPUT_GET, 'start_date') ?: date('Y-m-d', strtotime('-30 days'));
-$endDate = filter_input(INPUT_GET, 'end_date') ?: date('Y-m-d');
+$isDate = ['options' => ['regexp' => '/^\d{4}-\d{2}-\d{2}$/D']];
+$startDate = filter_input(INPUT_GET, 'start_date', FILTER_VALIDATE_REGEXP, $isDate) ?: date('Y-m-d', strtotime('-30 days'));
+$endDate = filter_input(INPUT_GET, 'end_date', FILTER_VALIDATE_REGEXP, $isDate) ?: date('Y-m-d');
 $lotId = filter_input(INPUT_GET, 'lot_id', FILTER_VALIDATE_INT) ?: 'all';
 $reportType = filter_input(INPUT_GET, 'report_type') ?: 'revenue';
 
@@ -199,12 +200,12 @@ if ($reportType === 'revenue') {
                 
                 <div>
                     <label for="start_date" class="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                    <input type="date" id="start_date" name="start_date" value="<?php echo $startDate; ?>" class="form-input rounded-md border-gray-300 shadow-sm mt-1 block w-full">
+                    <input type="date" id="start_date" name="start_date" value="<?php echo htmlspecialchars($startDate); ?>" class="form-input rounded-md border-gray-300 shadow-sm mt-1 block w-full">
                 </div>
                 
                 <div>
                     <label for="end_date" class="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-                    <input type="date" id="end_date" name="end_date" value="<?php echo $endDate; ?>" class="form-input rounded-md border-gray-300 shadow-sm mt-1 block w-full">
+                    <input type="date" id="end_date" name="end_date" value="<?php echo htmlspecialchars($endDate); ?>" class="form-input rounded-md border-gray-300 shadow-sm mt-1 block w-full">
                 </div>
                 
                 <div class="flex items-end">
@@ -396,7 +397,7 @@ if ($reportType === 'revenue') {
                     new Chart(ctx, {
                         type: 'bar',
                         data: {
-                            labels: [<?php echo implode(',', array_map(function($row) { return "'" . $row['slot_number'] . "'"; }, $reportData)); ?>],
+                            labels: <?php echo json_encode(array_column($reportData, 'slot_number'), JSON_HEX_TAG); ?>,
                             datasets: [{
                                 label: 'Booking Count',
                                 data: [<?php echo implode(',', array_column($reportData, 'booking_count')); ?>],
