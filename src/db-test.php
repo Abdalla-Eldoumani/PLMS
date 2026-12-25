@@ -68,7 +68,7 @@ try {
     echo "<p>Number of lots: " . count($lots) . "</p>";
     if (count($lots) > 0) {
         echo "<pre>";
-        print_r($lots);
+        echo htmlspecialchars(print_r($lots, true));
         echo "</pre>";
     } else {
         echo "<p>No parking lots found in the database.</p>";
