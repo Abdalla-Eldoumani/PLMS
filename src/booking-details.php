@@ -269,10 +269,11 @@ $overstay = $db->query(
                     <div class="mt-8 border-t border-gray-200 pt-6 flex justify-between">
                         <div>
                             <?php if ($can_cancel): ?>
-                                <a href="my-bookings.php?action=cancel&id=<?php echo $booking_id; ?>&token=<?php echo generateCSRFToken(); ?>" 
-                                   class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded mr-2 cancel-booking">
-                                    Cancel Booking
-                                </a>
+                                <form method="POST" action="my-bookings.php">
+                                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
+                                    <input type="hidden" name="cancel_id" value="<?php echo $booking_id; ?>">
+                                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded mr-2 cancel-booking">Cancel Booking</button>
+                                </form>
                             <?php endif; ?>
                         </div>
                         
