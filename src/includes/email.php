@@ -6,13 +6,6 @@
  * to users regarding their parking bookings, payments, and other system events.
  */
 
-// SMTP Configuration
-ini_set('SMTP', 'smtp.gmail.com');
-ini_set('smtp_port', 587);
-ini_set('sendmail_from', 'aamsdoumani@gmail.com');
-ini_set('smtp_user', 'aamsdoumani@gmail.com');
-ini_set('smtp_pass', 'removed-old-password');
-
 /**
  * Send an email notification
  * 
