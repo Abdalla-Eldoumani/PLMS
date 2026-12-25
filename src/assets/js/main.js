@@ -71,14 +71,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Mobile menu toggle
-    const menuButton = document.querySelector('.mobile-menu-button');
-    if (menuButton) {
-        menuButton.addEventListener('click', function() {
-            document.querySelector('.mobile-menu').classList.toggle('hidden');
-        });
-    }
-    
     // Form validation
     const forms = document.querySelectorAll('form.validate');
     forms.forEach(function(form) {
