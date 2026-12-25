@@ -155,7 +155,7 @@ $user = $db->query("SELECT * FROM users WHERE user_id = ?", [$user_id])->fetch()
                                     <form method="POST" action="my-vehicles.php">
                                         <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                                         <input type="hidden" name="delete_id" value="<?php echo $vehicle['vehicle_id']; ?>">
-                                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded delete-vehicle disabled:opacity-50"
+                                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded delete-vehicle <?php echo $activeBooking ? 'opacity-50 cursor-not-allowed' : ''; ?>"
                                                 <?php echo $activeBooking ? 'disabled' : ''; ?>>
                                             Delete
                                         </button>
