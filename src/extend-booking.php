@@ -43,76 +43,51 @@ if ($booking['status'] !== 'Active') {
 
 // Process extension form
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($errors)) {
-    $newEndTime = filter_input(INPUT_POST, 'new_end_time', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+    $newEnd = strtotime((string) filter_input(INPUT_POST, 'new_end_time'));
     
     // Validation
-    if (!$newEndTime) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = "Invalid form submission";
+    } elseif (!$newEnd) {
         $errors[] = "Please select a new end time";
+    } elseif ($newEnd <= strtotime($booking['end_time'])) {
+        $errors[] = "New end time must be after current end time";
     } else {
-        // Convert times to DateTime objects for comparison
-        $currentEndDateTime = new DateTime($booking['end_time']);
-        $newEndDateTime = new DateTime($newEndTime);
+        $newEndTime = date('Y-m-d H:i:s', $newEnd);
+        $hours = billedHours($booking['start_time'], $newEndTime) - billedHours($booking['start_time'], $booking['end_time']);
+        $additionalCost = $hours * $booking['hourly_rate'];
         
-        if ($newEndDateTime <= $currentEndDateTime) {
-            $errors[] = "New end time must be after current end time";
-        } else {
-            // Check if slot is available for the extended time
-            $isAvailable = $db->query("SELECT COUNT(*) as count FROM bookings 
-                                      WHERE slot_id = ? 
-                                      AND booking_id != ?
-                                      AND status = 'Active'
-                                      AND (
-                                          (start_time <= ? AND end_time >= ?) OR
-                                          (start_time <= ? AND end_time >= ?) OR
-                                          (start_time >= ? AND end_time <= ?)
-                                      )", [
-                $booking['slot_id'], 
-                $bookingId,
-                $newEndTime, $newEndTime,
-                $newEndTime, $newEndTime,
-                $booking['end_time'], $newEndTime
-            ])->fetch()['count'] === 0;
-            
-            if (!$isAvailable) {
-                $errors[] = "Sorry, this slot is not available for the extended time";
-            } else {
-                // Calculate additional duration and cost
-                $currentEndDateTime = new DateTime($booking['end_time']);
-                $newEndDateTime = new DateTime($newEndTime);
-                $duration = $currentEndDateTime->diff($newEndDateTime);
-                $hours = $duration->h + ($duration->days * 24);
-                $additionalCost = $hours * $booking['hourly_rate'];
-                
-                // Begin transaction
-                $db->query("START TRANSACTION");
-                
-                try {
-                    // Update booking end time
-                    $db->query("UPDATE bookings SET end_time = ? WHERE booking_id = ?", 
-                               [$newEndTime, $bookingId]);
-                    
-                    // Create new payment record for extension
-                    $db->query("INSERT INTO payments (booking_id, amount, payment_method) 
-                               VALUES (?, ?, 'Card')", 
-                               [$bookingId, $additionalCost]);
-                    
-                    // Ensure the slot status remains Occupied
-                    $db->query("UPDATE parking_slots ps 
-                               JOIN bookings b ON ps.slot_id = b.slot_id 
-                               SET ps.status = 'Occupied' 
-                               WHERE b.booking_id = ?", [$bookingId]);
-                    
-                    $db->query("COMMIT");
-                    
-                    // Redirect to payment page
-                    header("Location: payment.php?booking_id=" . $bookingId);
-                    exit();
-                    
-                } catch (Exception $e) {
-                    $db->query("ROLLBACK");
-                    $errors[] = "Extension failed: " . $e->getMessage();
-                }
+        // Begin transaction
+        $db->query("START TRANSACTION");
+        
+        try {
+            if (!slotIsFree($booking['slot_id'], $booking['end_time'], $newEndTime, $db, $bookingId)) {
+                throw new Exception("this slot is not available for the extended time");
             }
+            
+            // Update booking end time
+            $db->query("UPDATE bookings SET end_time = ? WHERE booking_id = ?", 
+                       [$newEndTime, $bookingId]);
+            
+            // Create new payment record for extension
+            $db->query("INSERT INTO payments (booking_id, amount, payment_method) 
+                       VALUES (?, ?, 'Card')", 
+                       [$bookingId, $additionalCost]);
+            
+            // Ensure the slot status remains Occupied
+            $db->query("UPDATE parking_slots ps 
+                       JOIN bookings b ON ps.slot_id = b.slot_id 
+                       SET ps.status = 'Occupied' 
+                       WHERE b.booking_id = ?", [$bookingId]);
+            
+            $db->query("COMMIT");
+            
+            header("Location: booking-details.php?id=" . $bookingId);
+            exit();
+            
+        } catch (Exception $e) {
+            $db->query("ROLLBACK");
+            $errors[] = "Extension failed: " . $e->getMessage();
         }
     }
 }
@@ -177,6 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($errors)) {
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h2 class="text-xl font-bold text-gray-800 mb-4">Select New End Time</h2>
                 <form method="POST" action="extend-booking.php?id=<?php echo $bookingId; ?>">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                     <div class="mb-6">
                         <label for="new_end_time" class="block text-gray-700 font-medium mb-2">New End Time</label>
                         <input type="text" id="new_end_time" name="new_end_time" required
