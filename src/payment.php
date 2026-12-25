@@ -13,27 +13,6 @@ $db = new Database();
 $errors = [];
 $success = false;
 
-// Get booking_id from URL
-/*
-$bookingId = filter_input(INPUT_GET, 'booking_id', FILTER_VALIDATE_INT);
-
-if (!$bookingId) {
-    header("Location: dashboard.php");
-    exit();
-} */
-
-// Get booking and payment details
-/*
-$booking = $db->query("SELECT b.*, ps.slot_number, pl.name as lot_name, pl.location, ps.hourly_rate,
-                              p.amount, p.payment_method
-                       FROM bookings b
-                       JOIN parking_slots ps ON b.slot_id = ps.slot_id
-                       JOIN parking_lots pl ON ps.lot_id = pl.lot_id
-                       JOIN payments p ON b.booking_id = p.booking_id
-                       WHERE b.booking_id = ? AND b.customer_id = ?", 
-                       [$bookingId, $_SESSION['user_id']])->fetch(); */
-
-
                        $pending = $_SESSION['pending_booking'] ?? null;
 
                        if (!$pending) {
@@ -66,10 +45,12 @@ if (!$booking) {
 }
 
 // Process payment form
-error_log("Payment form submitted!");
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $paymentMethod = htmlspecialchars($_POST['payment_method'] ?? ''); 
+
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $errors[] = "Invalid form submission";
+    }
 
     if (!$paymentMethod) {
         $errors[] = "Please select a payment method.";
@@ -84,6 +65,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $db->query("START TRANSACTION");
     
         try {
+            // Someone else may have paid for it since the booking page
+            if (!slotIsFree($booking['slot_id'], $booking['start_time'], $booking['end_time'], $db)) {
+                throw new Exception("this slot is no longer available");
+            }
+
             // Create booking
             $db->query("INSERT INTO bookings (customer_id, slot_id, vehicle_id, start_time, end_time, status) 
                         VALUES (?, ?, ?, ?, ?, 'Active')", 
@@ -179,6 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h2 class="text-xl font-bold text-gray-800 mb-4">Select Payment Method</h2>
                 <form method="POST" action="payment.php">
+                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                     <div class="space-y-4">
                         <div class="flex items-center">
                             <input type="radio" id="card" name="payment_method" value="Card" required
