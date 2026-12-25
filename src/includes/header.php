@@ -5,12 +5,7 @@
         </div>
         <div class="hidden md:flex space-x-6">
             <?php if(isset($_SESSION['user_id'])): ?>
-                <?php 
-                    $db = new Database();
-                    $role = getUserRole($_SESSION['user_id'], $db);
-                    
-                    if ($role === 'admin' || $role === 'SuperAdmin'): 
-                ?>
+                <?php if ($_SESSION['user_type'] === 'admin'): ?>
                     <a href="admin/dashboard.php" class="hover:text-gray-200">Admin Panel</a>
                 <?php else: ?>
                     <a href="dashboard.php" class="hover:text-gray-200">Dashboard</a>
@@ -34,7 +29,7 @@
                 </div>
             <?php else: ?>
                 <a href="find-parking.php" class="hover:text-gray-200">Find Parking</a>
-                <a href="rates.php" class="hover:text-gray-200">Parking Rates</a>
+                <a href="all-lots.php" class="hover:text-gray-200">Parking Lots</a>
                 <a href="login.php" class="hover:text-gray-200">Login</a>
                 <a href="register.php" class="bg-white text-red-700 px-4 py-2 rounded hover:bg-gray-200">Register</a>
             <?php endif; ?>
@@ -54,12 +49,7 @@
     <div class="mobile-menu hidden md:hidden">
         <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             <?php if(isset($_SESSION['user_id'])): ?>
-                <?php 
-                    $db = new Database();
-                    $role = getUserRole($_SESSION['user_id'], $db);
-                    
-                    if ($role === 'admin' || $role === 'SuperAdmin'): 
-                ?>
+                <?php if ($_SESSION['user_type'] === 'admin'): ?>
                     <a href="admin/dashboard.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Admin Panel</a>
                 <?php else: ?>
                     <a href="dashboard.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Dashboard</a>
@@ -72,7 +62,7 @@
                 <?php endif; ?>
             <?php else: ?>
                 <a href="find-parking.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Find Parking</a>
-                <a href="rates.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Parking Rates</a>
+                <a href="all-lots.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Parking Lots</a>
                 <a href="login.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Login</a>
                 <a href="register.php" class="block px-3 py-2 text-white hover:bg-red-600 rounded">Register</a>
             <?php endif; ?>
@@ -85,7 +75,7 @@
         document.querySelector('.mobile-menu').classList.toggle('hidden');
     });
 
-    document.querySelector('.group').addEventListener('click', function() {
+    document.querySelector('.group')?.addEventListener('click', function() {
         this.querySelector('.absolute').classList.toggle('hidden');
     });
 </script>
