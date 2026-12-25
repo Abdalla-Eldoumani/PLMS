@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name = sanitize($_POST['name']);
         $email = sanitize($_POST['email']);
         $phone = sanitize($_POST['phone']);
-        $subscription_type = isset($_POST['subscription_type']) ? sanitize($_POST['subscription_type']) : $customer['subscription_type'];
+        $subscription_type = isset($_POST['subscription_type']) ? sanitize($_POST['subscription_type']) : null;
         
         // Optional password change
         $current_password = trim($_POST['current_password']);
@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 
                 // Update customer subscription type if different
-                if ($subscription_type !== $customer['subscription_type']) {
+                if ($customer && $subscription_type && $subscription_type !== $customer['subscription_type']) {
                     $db->query("UPDATE customers SET subscription_type = ? WHERE user_id = ?", 
                               [$subscription_type, $user_id]);
                 }
@@ -171,6 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <input type="text" id="phone" name="phone" class="input-field" value="<?php echo htmlspecialchars($user['phone']); ?>">
                         </div>
                         
+                        <?php if ($customer): ?>
                         <div class="mb-6">
                             <label for="subscription_type" class="form-label">Subscription Type</label>
                             <select id="subscription_type" name="subscription_type" class="input-field">
@@ -179,6 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <option value="Hourly" <?php echo $customer['subscription_type'] === 'Hourly' ? 'selected' : ''; ?>>Hourly</option>
                             </select>
                         </div>
+                        <?php endif; ?>
                         
                         <div class="border-t border-gray-200 pt-6 mb-6">
                             <h3 class="text-lg font-semibold mb-4">Change Password (optional)</h3>
