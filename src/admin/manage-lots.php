@@ -2,6 +2,7 @@
 session_start();
 require_once '../includes/db.php';
 require_once '../includes/auth.php';
+require_once '../includes/functions.php';
 
 $auth = new Auth();
 if (!$auth->isAdmin()) {
@@ -16,9 +17,16 @@ $messageType = '';
 
 // Handle lot creation, update, or deletion
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['action'])) {
-        $action = $_POST['action'];
+    $action = $_POST['action'] ?? '';
+    $lotId = filter_input(INPUT_POST, 'lot_id', FILTER_VALIDATE_INT);
 
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
+        $message = "Invalid form submission";
+        $messageType = "error";
+    } elseif ($action !== 'create_lot' && !managesLot($userId, $lotId, $db)) {
+        $message = "You don't manage that lot.";
+        $messageType = "error";
+    } else {
         if ($action === 'create_lot') {
             $name = trim($_POST['name']);
             $location = trim($_POST['location']);
@@ -41,11 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'update_lot') {
-            $lotId = filter_input(INPUT_POST, 'lot_id', FILTER_VALIDATE_INT);
             $name = trim($_POST['name']);
             $location = trim($_POST['location']);
 
-            if ($lotId && $name && $location) {
+            if ($name && $location) {
                 $db->query("UPDATE parking_lots SET name = ?, location = ? WHERE lot_id = ?", [$name, $location, $lotId]);
                 $message = "Lot updated successfully.";
                 $messageType = "success";
@@ -53,8 +60,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'delete_lot') {
-            $lotId = filter_input(INPUT_POST, 'lot_id', FILTER_VALIDATE_INT);
-
             // Check for active bookings
             $active = $db->query("SELECT 1 FROM bookings b
                                   JOIN parking_slots ps ON b.slot_id = ps.slot_id
@@ -110,6 +115,7 @@ $lots = $db->query("SELECT * FROM parking_lots pl JOIN admin_parking_lots apl ON
     <div class="bg-white rounded-lg shadow-md p-6 mb-8">
         <h2 class="text-xl font-bold text-gray-800 mb-4">Add New Parking Lot</h2>
         <form method="POST" action="manage-lots.php" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
             <input type="hidden" name="action" value="create_lot">
             <input type="text" name="name" placeholder="Lot Name" required class="rounded border-gray-300 p-2">
             <input type="text" name="location" placeholder="Location" required class="rounded border-gray-300 p-2">
@@ -134,6 +140,7 @@ $lots = $db->query("SELECT * FROM parking_lots pl JOIN admin_parking_lots apl ON
                 <?php foreach ($lots as $lot): ?>
                     <tr>
                         <form method="POST" action="manage-lots.php">
+                            <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                             <input type="hidden" name="action" value="update_lot">
                             <input type="hidden" name="lot_id" value="<?php echo $lot['lot_id']; ?>">
                             <td class="px-6 py-4">#<?php echo $lot['lot_id']; ?></td>
@@ -145,6 +152,7 @@ $lots = $db->query("SELECT * FROM parking_lots pl JOIN admin_parking_lots apl ON
                                 <button type="submit" id="save-btn-<?php echo $lot['lot_id']; ?>" class="bg-green-600 text-white px-2 py-1 rounded hidden">Save</button>
                         </form>
                         <form id="delete-form-<?php echo $lot['lot_id']; ?>" method="POST" action="manage-lots.php" class="inline">
+                            <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                             <input type="hidden" name="action" value="delete_lot">
                             <input type="hidden" name="lot_id" value="<?php echo $lot['lot_id']; ?>">
                             <button type="button" onclick="confirmDelete(<?php echo $lot['lot_id']; ?>)" class="bg-red-600 text-white px-2 py-1 rounded">Delete</button>
