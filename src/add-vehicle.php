@@ -17,7 +17,7 @@ $success = false;
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Verify CSRF token
-    if (!verifyCSRFToken($_POST['csrf_token'])) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
         $errors[] = "Invalid form submission.";
     } else {
         // Validate input
@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <p class="font-bold">Please correct the following errors:</p>
                             <ul class="list-disc ml-5">
                                 <?php foreach($errors as $error): ?>
-                                    <li><?php echo $error; ?></li>
+                                    <li><?php echo htmlspecialchars($error); ?></li>
                                 <?php endforeach; ?>
                             </ul>
                         </div>
