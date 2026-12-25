@@ -52,23 +52,23 @@ try {
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Verify CSRF token
-    if (!verifyCSRFToken($_POST['csrf_token'])) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
         $errors[] = "Invalid form submission.";
     } else {
         // Get form data
-        $payment_method = sanitize($_POST['payment_method']);
+        $payment_method = $_POST['payment_method'] ?? '';
         $card_number = isset($_POST['card_number']) ? sanitize($_POST['card_number']) : '';
         $card_name = isset($_POST['card_name']) ? sanitize($_POST['card_name']) : '';
         $card_expiry = isset($_POST['card_expiry']) ? sanitize($_POST['card_expiry']) : '';
         $card_cvv = isset($_POST['card_cvv']) ? sanitize($_POST['card_cvv']) : '';
         
         // Validate payment method
-        if (empty($payment_method)) {
+        if (!in_array($payment_method, ['Card', 'PayPal', 'Mobile Pay'], true)) {
             $errors[] = "Please select a payment method.";
         }
         
         // Validate card details for card payments
-        if ($payment_method === 'card') {
+        if ($payment_method === 'Card') {
             if (empty($card_number) || !preg_match('/^[0-9]{13,19}$/', str_replace(' ', '', $card_number))) {
                 $errors[] = "Please enter a valid card number.";
             }
@@ -175,7 +175,7 @@ function generatePaymentReference() {
                                 <p class="font-bold">Please correct the following errors:</p>
                                 <ul class="list-disc ml-5">
                                     <?php foreach($errors as $error): ?>
-                                        <li><?php echo $error; ?></li>
+                                        <li><?php echo htmlspecialchars($error); ?></li>
                                     <?php endforeach; ?>
                                 </ul>
                             </div>
@@ -211,35 +211,18 @@ function generatePaymentReference() {
                                 <h3 class="font-semibold text-lg mb-3">Payment Method</h3>
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <label class="flex items-center bg-white p-4 border rounded-lg cursor-pointer hover:border-red-500 transition-colors">
-                                        <input type="radio" name="payment_method" value="card" class="mr-2" checked>
-                                        <div>
-                                            <span class="font-medium">Credit Card</span>
-                                            <div class="flex mt-1 space-x-1">
-                                                <img src="assets/images/visa.svg" alt="Visa" class="h-6">
-                                                <img src="assets/images/mastercard.svg" alt="Mastercard" class="h-6">
-                                                <img src="assets/images/amex.svg" alt="Amex" class="h-6">
-                                            </div>
-                                        </div>
+                                        <input type="radio" name="payment_method" value="Card" class="mr-2" checked>
+                                        <span class="font-medium">Credit Card</span>
                                     </label>
                                     
                                     <label class="flex items-center bg-white p-4 border rounded-lg cursor-pointer hover:border-red-500 transition-colors">
-                                        <input type="radio" name="payment_method" value="paypal" class="mr-2">
-                                        <div>
-                                            <span class="font-medium">PayPal</span>
-                                            <div class="mt-1">
-                                                <img src="assets/images/paypal.svg" alt="PayPal" class="h-6">
-                                            </div>
-                                        </div>
+                                        <input type="radio" name="payment_method" value="PayPal" class="mr-2">
+                                        <span class="font-medium">PayPal</span>
                                     </label>
                                     
                                     <label class="flex items-center bg-white p-4 border rounded-lg cursor-pointer hover:border-red-500 transition-colors">
-                                        <input type="radio" name="payment_method" value="mobile_pay" class="mr-2">
-                                        <div>
-                                            <span class="font-medium">Mobile Pay</span>
-                                            <div class="mt-1">
-                                                <img src="assets/images/apple-pay.svg" alt="Apple Pay" class="h-6">
-                                            </div>
-                                        </div>
+                                        <input type="radio" name="payment_method" value="Mobile Pay" class="mr-2">
+                                        <span class="font-medium">Mobile Pay</span>
                                     </label>
                                 </div>
                             </div>
@@ -314,7 +297,7 @@ function generatePaymentReference() {
             
             function toggleCardDetails() {
                 const selectedMethod = document.querySelector('input[name="payment_method"]:checked').value;
-                if (selectedMethod === 'card') {
+                if (selectedMethod === 'Card') {
                     cardDetailsDiv.style.display = 'block';
                 } else {
                     cardDetailsDiv.style.display = 'none';
