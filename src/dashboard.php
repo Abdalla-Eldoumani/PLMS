@@ -9,6 +9,11 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
+if ($_SESSION['user_type'] === 'admin') {
+    header("Location: admin/dashboard.php");
+    exit();
+}
+
 // Get user information
 $user_id = $_SESSION['user_id'];
 $db = new Database();
