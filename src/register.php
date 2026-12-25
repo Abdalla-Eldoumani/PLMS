@@ -3,6 +3,7 @@
 ob_start();
 session_start();
 require_once 'includes/auth.php';
+require_once 'includes/functions.php';
 
 $auth = new Auth();
 
@@ -13,12 +14,11 @@ if ($auth->isLoggedIn()) {
 }
 
 $errors = [];
-$userType = $_GET['type'] ?? 'customer';
 
 // Process form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // CSRF protection
-    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? null)) {
         $errors[] = "Invalid form submission";
     } else {
         // Validate form data
@@ -27,11 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $phone = isset($_POST['phone']) ? trim(htmlspecialchars($_POST['phone'])) : '';
         $password = $_POST['password'] ?? '';
         $confirmPassword = $_POST['confirm_password'] ?? '';
-        $userType = isset($_POST['user_type']) ? trim(htmlspecialchars($_POST['user_type'])) : '';
         $licensePlate = isset($_POST['license_plate']) ? trim(htmlspecialchars($_POST['license_plate'])) : '';
-        $subscriptionType = isset($_POST['subscription_type']) ? trim(htmlspecialchars($_POST['subscription_type'])) : '';
-        $licensePlate = filter_input(INPUT_POST, 'license_plate', FILTER_SANITIZE_STRING);
-        $subscriptionType = filter_input(INPUT_POST, 'subscription_type', FILTER_SANITIZE_STRING);
+        $subscriptionType = isset($_POST['subscription_type']) ? trim(htmlspecialchars($_POST['subscription_type'])) : null;
         
         // Validation
         if (empty($name)) $errors[] = "Name is required";
@@ -39,21 +36,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($password)) $errors[] = "Password is required";
         if ($password !== $confirmPassword) $errors[] = "Passwords do not match";
         if (strlen($password) < 8) $errors[] = "Password must be at least 8 characters";
-        
-        if ($userType === 'customer' && empty($licensePlate)) {
-            $errors[] = "License plate is required for customers";
-        }
+        if (empty($licensePlate)) $errors[] = "License plate is required";
         
         // If no errors, process registration
         if (empty($errors)) {
-            $result = $auth->register($name, $email, $phone, $password, $userType, $licensePlate, $subscriptionType);
+            $result = $auth->register($name, $email, $phone, $password, 'customer', $licensePlate, $subscriptionType);
             
             if ($result['success']) {
                 // Auto-login user
-                $_SESSION['user_id'] = $result['user_id'];
-                $_SESSION['user_type'] = $result['user_type'];
-                $_SESSION['name'] = $name;
-                $_SESSION['email'] = $email;
+                $auth->startSession($result['user_id'], $name, $email, 'customer');
                 
                 // Redirect to dashboard
                 header('Location: dashboard.php');
@@ -65,9 +56,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-
-// Generate CSRF token
-$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 ?>
 
 <!DOCTYPE html>
@@ -108,8 +96,7 @@ $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
             <?php endif; ?>
             
             <form method="POST" action="register.php">
-                <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
-                <input type="hidden" name="user_type" value="<?php echo htmlspecialchars($userType); ?>">
+                <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
                 
                 <div class="mb-4">
                     <label for="name" class="block text-gray-700 font-medium mb-2">Full Name</label>
@@ -132,24 +119,22 @@ $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
                            value="<?php echo isset($_POST['phone']) ? htmlspecialchars($_POST['phone']) : ''; ?>">
                 </div>
                 
-                <?php if ($userType === 'customer'): ?>
-                    <div class="mb-4">
-                        <label for="license_plate" class="block text-gray-700 font-medium mb-2">License Plate</label>
-                        <input type="text" id="license_plate" name="license_plate" required
-                               class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
-                               value="<?php echo isset($_POST['license_plate']) ? htmlspecialchars($_POST['license_plate']) : ''; ?>">
-                    </div>
-                    
-                    <div class="mb-4">
-                        <label for="subscription_type" class="block text-gray-700 font-medium mb-2">Subscription Type</label>
-                        <select id="subscription_type" name="subscription_type" required
-                                class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500">
-                            <option value="Hourly" <?php echo (isset($_POST['subscription_type']) && $_POST['subscription_type'] === 'Hourly') ? 'selected' : ''; ?>>Hourly</option>
-                            <option value="Daily" <?php echo (isset($_POST['subscription_type']) && $_POST['subscription_type'] === 'Daily') ? 'selected' : ''; ?>>Daily</option>
-                            <option value="Monthly" <?php echo (isset($_POST['subscription_type']) && $_POST['subscription_type'] === 'Monthly') ? 'selected' : ''; ?>>Monthly</option>
-                        </select>
-                    </div>
-                <?php endif; ?>
+                <div class="mb-4">
+                    <label for="license_plate" class="block text-gray-700 font-medium mb-2">License Plate</label>
+                    <input type="text" id="license_plate" name="license_plate" required
+                           class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"
+                           value="<?php echo isset($_POST['license_plate']) ? htmlspecialchars($_POST['license_plate']) : ''; ?>">
+                </div>
+                
+                <div class="mb-4">
+                    <label for="subscription_type" class="block text-gray-700 font-medium mb-2">Subscription Type</label>
+                    <select id="subscription_type" name="subscription_type" required
+                            class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500">
+                        <option value="Hourly" <?php echo (isset($_POST['subscription_type']) && $_POST['subscription_type'] === 'Hourly') ? 'selected' : ''; ?>>Hourly</option>
+                        <option value="Daily" <?php echo (isset($_POST['subscription_type']) && $_POST['subscription_type'] === 'Daily') ? 'selected' : ''; ?>>Daily</option>
+                        <option value="Monthly" <?php echo (isset($_POST['subscription_type']) && $_POST['subscription_type'] === 'Monthly') ? 'selected' : ''; ?>>Monthly</option>
+                    </select>
+                </div>
                 
                 <div class="mb-4">
                     <label for="password" class="block text-gray-700 font-medium mb-2">Password</label>
